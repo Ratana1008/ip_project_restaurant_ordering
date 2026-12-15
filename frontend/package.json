@@ -10,8 +10,7 @@
     "type-check": "vue-tsc --build",
     "test:unit": "vitest",
     "lint": "eslint . --fix",
-    "format": "prettier --write src/",
-    "api": "json-server --watch db.json --port 3000"
+    "format": "prettier --write src/"
   },
   "dependencies": {
     "pinia": "^2.3.0",
@@ -30,7 +29,6 @@
     "eslint": "^9.18.0",
     "eslint-plugin-vue": "~9.32.0",
     "jsdom": "^26.0.0",
-    "json-server": "^0.17.4",
     "prettier": "^3.4.2",
     "typescript": "~5.7.3",
     "vite": "^6.0.11",

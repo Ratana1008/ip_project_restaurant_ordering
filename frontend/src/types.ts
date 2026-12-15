@@ -42,7 +42,7 @@ export interface Order {
   status: OrderStatus
   total: number
   createdAt: string
-  // Filled by json-server with ?_embed=orderItems.
+  // Returned by the NestJS API as a nested relation.
   orderItems: OrderItem[]
 }
 

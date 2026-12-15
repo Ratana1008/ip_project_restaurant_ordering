@@ -11,7 +11,7 @@ docs/api-contract.md    API contract (resources, endpoints, roles)
 docs/erd.svg, erd.md    entity relationship diagram
 api/                    NestJS + Prisma backend (M2)
 frontend/               the Vue app
-  db.json               fake API data (json-server)
+  db.json               legacy demo fixture (not used by the app)
   src/types.ts          entities
   src/api/              http.ts + one file per resource
   src/stores/           auth, menu, orders (Pinia)
@@ -20,22 +20,23 @@ frontend/               the Vue app
 ```
 
 ## How to run it
-You need two terminals, both inside `frontend/`.
+Start the PostgreSQL database and NestJS API first (see the backend steps below). Then run the Vue app in a second terminal:
 ```
+cd frontend
 npm install
-npm run api      # terminal 1: json-server on http://localhost:3000 (reads db.json)
-npm run dev      # terminal 2: the Vue app on http://localhost:5173
+npm run dev
 ```
+The app runs at `http://localhost:5173` and calls the NestJS API at `http://localhost:3001` by default. Set `VITE_API_URL` in `frontend/.env` to change the API URL.
 Other commands: `npm run test:unit`, `npm run lint`, `npm run type-check`.
 
 The API URL can be changed with `VITE_API_URL` (see `frontend/.env.example`).
 
-Demo accounts (any password of 8+ characters): `sokha@example.com` (customer), `vanna@example.com` (chef), `ratana@example.com` (admin).
+Demo accounts use `password123`: `sokha@example.com` (customer), `vanna@example.com` (chef), `ratana@example.com` (admin).
 
 To reset the data, restore it with `git checkout frontend/db.json`.
 
-## API (json-server)
-`db.json` has one array per entity: `users`, `categories`, `menuItems`, `orders`, `orderItems`. They link by ids (`menuItems.categoryId`, `orders.userId`, `orderItems.orderId`, `orderItems.menuItemId`). Orders are read with `?_embed=orderItems`. One file per resource is in `src/api/`, all built on `src/api/http.ts`.
+## Frontend data flow
+The Vue app uses the NestJS REST API. `src/api/http.ts` owns the base URL and access-token attachment; `src/stores/auth.ts` owns login state; resource API modules call `/categories`, `/menu-items`, and `/orders`. The legacy `db.json` fixture is retained for reference only.
 
 ## Git steps for M1
 ```
@@ -71,32 +72,41 @@ npm run start:dev                         # 6. run the API on http://localhost:3
 
 Demo accounts, all with the password `password123`: `sokha@example.com`, `dara@example.com`, `bopha@example.com`, `sophea@example.com` (customers), `vanna@example.com` (chef), `ratana@example.com` (admin).
 
-Until week 8 the API identifies the caller with the header `X-User-Id`. The seed creates users in this order: 1 Sokha, 2 Dara (customers), 3 Chef Vanna, 4 Ratana (admin), 5 Bopha, 6 Sophea (customers). The seed orders have ids 1 to 8: order 1 is Sokha's and pending, order 2 is Dara's and preparing, order 3 is Sokha's and ready.
+The API uses Argon2id password hashes and JWT Bearer authentication. Register/login at `/auth/register` and `/auth/login`; the returned `accessToken` is attached by the Vue HTTP client. The seed creates users in this order: 1 Sokha, 2 Dara (customers), 3 Chef Vanna, 4 Ratana (admin), 5 Bopha, 6 Sophea (customers). The seed orders have ids 1 to 8: order 1 is Sokha's and pending, order 2 is Dara's and preparing, order 3 is Sokha's and ready.
 
-Try it in PowerShell. Success cases use `Invoke-RestMethod` (it handles the JSON quotes correctly):
+Try it in PowerShell. First log in to get a token (use the chef account separately for `$chefToken`):
+```
+$login = Invoke-RestMethod -Method Post -Uri http://localhost:3001/auth/login -ContentType "application/json" -Body '{"email":"sokha@example.com","password":"password123"}'
+$token = $login.accessToken
+$customerToken = $token
+$chefLogin = Invoke-RestMethod -Method Post -Uri http://localhost:3001/auth/login -ContentType "application/json" -Body '{"email":"vanna@example.com","password":"password123"}'
+$chefToken = $chefLogin.accessToken
+```
+
+Success cases use `Invoke-RestMethod` (it handles the JSON quotes correctly):
 ```
 Invoke-RestMethod http://localhost:3001/menu-items
-Invoke-RestMethod http://localhost:3001/orders -Headers @{"X-User-Id"="3"}
-Invoke-RestMethod -Method Post -Uri http://localhost:3001/orders -Headers @{"X-User-Id"="1"} -ContentType "application/json" -Body '{"items":[{"menuItemId":5,"quantity":2}]}'
-Invoke-RestMethod -Method Patch -Uri http://localhost:3001/orders/1/status -Headers @{"X-User-Id"="3"} -ContentType "application/json" -Body '{"status":"preparing"}'
+Invoke-RestMethod http://localhost:3001/orders -Headers @{Authorization="Bearer $token"}
+Invoke-RestMethod -Method Post -Uri http://localhost:3001/orders -Headers @{Authorization="Bearer $token"} -ContentType "application/json" -Body '{"items":[{"menuItemId":5,"quantity":2}]}'
+Invoke-RestMethod -Method Patch -Uri http://localhost:3001/orders/1/status -Headers @{Authorization="Bearer $chefToken"} -ContentType "application/json" -Body '{"status":"preparing"}'
 ```
 The third command places 2 × Beef lok lak, so the returned `total` is 16. The fourth moves order 1 to `preparing`.
 
 Error cases use `curl.exe -i` so you can see the status code (these need no body):
 ```
 curl.exe -i http://localhost:3001/orders                                      # 401 no login
-curl.exe -i -X POST -H "X-User-Id: 1" http://localhost:3001/orders/2/cancel   # 403 not your order
-curl.exe -i -X POST -H "X-User-Id: 3" http://localhost:3001/orders/1/cancel   # 403 a chef cannot cancel
-curl.exe -i -X POST -H "X-User-Id: 1" http://localhost:3001/orders/3/cancel   # 409 order 3 is already ready
+curl.exe -i -X POST -H "Authorization: Bearer $customerToken" http://localhost:3001/orders/2/cancel   # 403 not your order
+curl.exe -i -X POST -H "Authorization: Bearer $chefToken" http://localhost:3001/orders/1/cancel   # 403 a chef cannot cancel
+curl.exe -i -X POST -H "Authorization: Bearer $customerToken" http://localhost:3001/orders/3/cancel   # 409 order 3 is already ready
 curl.exe -i http://localhost:3001/menu-items/999                              # 404
 ```
-After a successful cancel of order 1 (`-X POST -H "X-User-Id: 1" .../orders/1/cancel`, 200), the same call again gives 409.
+After a successful cancel of order 1 (`POST /orders/1/cancel` with Sokha’s Bearer token, 200), the same call again gives 409.
 
 To look at the data: `npx prisma studio`. To start over: `docker compose down -v`, then repeat steps 1, 4 and 5.
 
 Never commit `.env`. Commit `.env.example` and the whole `api/prisma/migrations/` folder.
 
-The frontend still uses json-server (`npm run api` in `frontend/`, port 3000). The Nest API runs on port 3001, so both can run together. Connecting the frontend to the Nest API comes later.
+The Vue frontend now calls the NestJS API at `http://localhost:3001` by default. Start PostgreSQL and the API as described above, then in a second terminal run `cd frontend`, `npm install`, and `npm run dev`. Set `VITE_API_URL` in `frontend/.env` if your API URL differs. The old json-server data file is retained for reference but is no longer used by the app.
 
 ## Git steps for M2
 ```
@@ -114,3 +124,14 @@ git tag -a m2 -m "M2"
 git push --follow-tags
 ```
 Before you commit, run `git status` and check that `api/.env` and `node_modules` are not listed. If you ever run `npx @nestjs/cli new api` yourself, delete the hidden `api/.git` folder it creates, or GitHub will show `api` as an empty pointer (the same problem we fixed for `frontend`).
+
+
+## Auth end-to-end (Week 8)
+
+1. Copy `api/.env.example` to `api/.env` and set a private `JWT_SECRET` (at least 32 random characters).
+2. Install backend dependencies with `npm install`; run `npx prisma generate`, `npx prisma migrate dev`, and `npx prisma db seed`.
+3. Start the API with `npm run start:dev` (port 3001).
+4. Start the frontend with `npm run dev` (port 5173). The frontend uses the real API and stores the access token centrally in `frontend/src/api/http.ts`.
+5. Demo accounts use `password123`: `sokha@example.com` (customer), `vanna@example.com` (chef), `ratana@example.com` (admin).
+
+Protected API calls must include `Authorization: Bearer <accessToken>`. Missing/invalid/expired tokens return 401; valid tokens with insufficient roles or ownership return 403.

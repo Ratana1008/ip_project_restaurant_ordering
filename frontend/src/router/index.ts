@@ -34,8 +34,9 @@ const router = createRouter({
 })
 
 // Guard: logged-out visitors go to the login page; the wrong role goes back to the menu.
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
+  await auth.restoreSession()
   if (to.meta.requiresAuth && !auth.user) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }

@@ -1,5 +1,5 @@
 import { OrderStatus, Prisma, PrismaClient, Role } from '@prisma/client'
-import * as bcrypt from 'bcryptjs'
+import * as argon2 from 'argon2'
 
 const prisma = new PrismaClient()
 
@@ -48,7 +48,7 @@ async function main() {
     'TRUNCATE TABLE "OrderItem", "Order", "MenuItem", "Category", "User" RESTART IDENTITY CASCADE',
   )
 
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10)
+  const passwordHash = await argon2.hash(DEMO_PASSWORD, { type: argon2.argon2id })
   const people: [string, string, Role][] = [
     ['Sokha', 'sokha@example.com', 'customer'],
     ['Dara', 'dara@example.com', 'customer'],

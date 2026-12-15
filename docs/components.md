@@ -58,7 +58,7 @@ ChefQueueView
 
 ## M1 changes
 
-Data now comes from json-server through `src/api/` and is kept in Pinia stores (`auth`, `menu`, `orders`). The views own only UI state (selected category, cart, form fields). Every page that loads data uses `StatePanel` for the loading, error, empty and success states.
+Data now comes from the NestJS REST API through `src/api/` and is kept in Pinia stores (`auth`, `menu`, `orders`). The views own only UI state (selected category, cart, form fields). Every page that loads data uses `StatePanel` for the loading, error, empty and success states.
 
 New and changed pieces:
 

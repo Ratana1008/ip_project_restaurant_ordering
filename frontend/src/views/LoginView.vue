@@ -30,7 +30,7 @@ async function onSubmit() {
   if (errors.value.email || errors.value.password) return
   busy.value = true
   try {
-    await auth.login(email.value)
+    await auth.login(email.value, password.value)
     const redirect = route.query.redirect
     router.push(typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/menu')
   } catch (e) {
@@ -76,8 +76,5 @@ async function onSubmit() {
 
     <button type="submit" :disabled="busy">{{ busy ? 'Logging in…' : 'Log in' }}</button>
   </form>
-  <p class="muted">
-    Demo accounts (any password of 8+ characters): sokha@example.com (customer),
-    vanna@example.com (chef), ratana@example.com (admin).
-  </p>
+  <p class="muted">Use your registered account or one of the seeded demo accounts (password: password123).</p>
 </template>

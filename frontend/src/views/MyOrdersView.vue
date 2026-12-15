@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { useAuthStore } from '@/stores/auth'
 import { useMenuStore } from '@/stores/menu'
 import { useOrdersStore } from '@/stores/orders'
 import OrderCard from '@/components/OrderCard.vue'
 import StatePanel from '@/components/StatePanel.vue'
 
-const auth = useAuthStore()
 const menu = useMenuStore()
 const orders = useOrdersStore()
 
-// Story 4: a customer sees only their own orders (the API call filters by userId).
+// The API identifies the customer from the JWT and returns only their own orders.
 function load() {
-  if (auth.user) orders.load(auth.user.id)
+  orders.load()
   if (menu.status !== 'success') menu.load()
 }
 

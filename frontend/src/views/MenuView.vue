@@ -49,7 +49,7 @@ async function placeOrder() {
     router.push({ name: 'login', query: { redirect: '/menu' } })
     return
   }
-  const ok = await orders.place(auth.user.id, cart.value)
+  const ok = await orders.place(cart.value)
   if (ok) {
     cart.value = []
     confirmation.value = 'Order placed. Follow it under My orders.'

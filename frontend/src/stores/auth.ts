@@ -1,45 +1,51 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { Role, User } from '@/types'
-import { findUserByEmail } from '@/api/users'
-
-const STORAGE_KEY = 'table-ticket-user'
-
-function readSavedUser(): User | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as User) : null
-  } catch {
-    return null
-  }
-}
+import { currentUser, loginRequest, registerRequest } from '@/api/users'
+import { getAccessToken, setAccessToken } from '@/api/http'
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<User | null>(readSavedUser())
-  const isLoggedIn = computed(() => user.value !== null)
+  const user = ref<User | null>(null)
+  const token = ref<string | null>(null)
+  const initialized = ref(false)
+  const isLoggedIn = computed(() => user.value !== null && token.value !== null)
   const role = computed<Role | null>(() => user.value?.role ?? null)
 
-  // Mock login for json-server: finds the user by email. The real password check
-  // (hashed password, token) comes with the backend in weeks 6 and 7.
-  async function login(email: string): Promise<void> {
-    const found = await findUserByEmail(email.trim().toLowerCase())
-    if (!found) throw new Error('Wrong email or password.')
-    user.value = { id: found.id, name: found.name, email: found.email, role: found.role }
+  async function restoreSession() {
+    if (initialized.value) return
+    // The HTTP module owns token persistence and attaches it to every request.
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(user.value))
-    } catch {
-      // storage can be blocked; the login still works for this session
-    }
+      const saved = getAccessToken()
+      if (saved) {
+        token.value = saved
+        user.value = await currentUser()
+      }
+    } catch { logout() }
+    finally { initialized.value = true }
+  }
+
+  async function login(email: string, password: string) {
+    const result = await loginRequest(email.trim().toLowerCase(), password)
+    setAccessToken(result.accessToken)
+    token.value = result.accessToken
+    user.value = result.user
+    initialized.value = true
+  }
+
+  async function register(name: string, email: string, password: string) {
+    const result = await registerRequest(name, email, password)
+    setAccessToken(result.accessToken)
+    token.value = result.accessToken
+    user.value = result.user
+    initialized.value = true
   }
 
   function logout() {
+    setAccessToken(null)
+    token.value = null
     user.value = null
-    try {
-      localStorage.removeItem(STORAGE_KEY)
-    } catch {
-      // ignore
-    }
+    initialized.value = true
   }
 
-  return { user, isLoggedIn, role, login, logout }
+  return { user, token, initialized, isLoggedIn, role, restoreSession, login, register, logout }
 })

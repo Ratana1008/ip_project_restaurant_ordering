@@ -13,11 +13,11 @@ export const useOrdersStore = defineStore('orders', () => {
   const actionError = ref('')
   const busy = ref(false)
 
-  async function load(userId?: number) {
+  async function load() {
     status.value = 'loading'
     error.value = ''
     try {
-      orders.value = await listOrders(userId)
+      orders.value = await listOrders()
       status.value = 'success'
     } catch (e) {
       error.value = errorMessage(e)
@@ -25,11 +25,11 @@ export const useOrdersStore = defineStore('orders', () => {
     }
   }
 
-  async function place(userId: number, lines: CartLine[]): Promise<boolean> {
+  async function place(lines: CartLine[]): Promise<boolean> {
     actionError.value = ''
     busy.value = true
     try {
-      const created = await createOrder(userId, lines)
+      const created = await createOrder(lines)
       orders.value.unshift(created)
       return true
     } catch (e) {

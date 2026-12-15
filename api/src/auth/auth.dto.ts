@@ -12,10 +12,9 @@ export class RegisterDto {
   @MaxLength(120)
   email: string
 
-  // 72 is the most characters bcrypt uses.
   @IsString()
   @MinLength(8, { message: 'password must be at least 8 characters' })
-  @MaxLength(72)
+  @MaxLength(128)
   password: string
 }
 
@@ -26,5 +25,6 @@ export class LoginDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(128)
   password: string
 }
