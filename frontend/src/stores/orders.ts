@@ -1,8 +1,8 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { CartLine, LoadStatus, Order } from '@/types'
-import { createOrder, listOrders, updateOrderStatus } from '@/api/orders'
-import { canCancel, nextStatus } from '@/utils/orderStatus'
+import { cancelOrder, createOrder, listOrders, updateOrderStatus } from '@/api/orders'
+import { nextStatus } from '@/utils/orderStatus'
 import { errorMessage } from '@/utils/errorMessage'
 
 export const useOrdersStore = defineStore('orders', () => {
@@ -29,8 +29,7 @@ export const useOrdersStore = defineStore('orders', () => {
     actionError.value = ''
     busy.value = true
     try {
-      const created = await createOrder(lines)
-      orders.value.unshift(created)
+      orders.value.unshift(await createOrder(lines))
       return true
     } catch (e) {
       actionError.value = errorMessage(e)
@@ -40,22 +39,31 @@ export const useOrdersStore = defineStore('orders', () => {
     }
   }
 
-  async function changeStatus(orderId: number, kind: 'cancel' | 'advance') {
+  function replace(updated: Order) {
+    const i = orders.value.findIndex((o) => o.id === updated.id)
+    if (i !== -1) orders.value[i] = updated
+  }
+
+  async function cancel(orderId: number) {
+    actionError.value = ''
+    try {
+      replace(await cancelOrder(orderId))
+    } catch (e) {
+      actionError.value = errorMessage(e) // for example 409: the order is already preparing
+    }
+  }
+
+  async function advance(orderId: number) {
     actionError.value = ''
     const order = orders.value.find((o) => o.id === orderId)
-    if (!order) return
-    const target = kind === 'cancel' ? (canCancel(order.status) ? 'cancelled' : null) : nextStatus(order.status)
-    if (!target) return
+    const next = order ? nextStatus(order.status) : null
+    if (!next) return
     try {
-      const updated = await updateOrderStatus(orderId, target)
-      order.status = updated.status
+      replace(await updateOrderStatus(orderId, next))
     } catch (e) {
       actionError.value = errorMessage(e)
     }
   }
-
-  const cancel = (orderId: number) => changeStatus(orderId, 'cancel')
-  const advance = (orderId: number) => changeStatus(orderId, 'advance')
 
   return { orders, status, error, actionError, busy, load, place, cancel, advance }
 })

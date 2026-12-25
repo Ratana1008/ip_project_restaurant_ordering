@@ -29,7 +29,6 @@ model User {
   passwordHash String
   role         Role     @default(customer)
   createdAt    DateTime @default(now())
-  // Each order belongs to exactly one customer; services enforce owner-only access.
   orders       Order[]
 }
 

@@ -51,26 +51,46 @@ ChefQueueView
 
 `advance` moves the status one step: pending, preparing, ready, completed (story 5). Ready orders stay in the queue so the chef can mark them completed.
 
-## Screens 4 and 5 (wireframes only for now)
+## Screens 4 and 5: Login and Register (`/login`, `/register`, wireframe 04)
 
-- **Login / register** (wireframe 04): will have `LoginView` owning the form state (`email`, `password`, `error`).
-- **Admin menu** (wireframe 05): will have `AdminMenuView` owning the item list and the edit form, with `MenuItemRow` (props: `item`, `category`; events: `edit`, `delete`).
-
-## M1 changes
-
-Data now comes from the NestJS REST API through `src/api/` and is kept in Pinia stores (`auth`, `menu`, `orders`). The views own only UI state (selected category, cart, form fields). Every page that loads data uses `StatePanel` for the loading, error, empty and success states.
-
-New and changed pieces:
+```
+LoginView      (form: email, password)
+RegisterView   (form: name, email, password)
+```
 
 | Component | Props | Events | State it owns |
+|---|---|---|---|
+| LoginView | none | none | `email`, `password`, `touched`, `submitted`, `formError`, `busy`. Computed field errors from `validateLogin` |
+| RegisterView | none | none | `name`, `email`, `password`, `touched`, `submitted`, `formError`, `busy`. Computed field errors from `validateRegister` |
+
+A field error shows after the field is left once, or after a submit attempt. Server errors (wrong password, email already used) show above the form. After success the user goes back to the page the guard interrupted, or to `/menu` (customer) or `/chef` (chef, admin).
+
+## Screen 6: Admin menu (wireframe 05, not built yet)
+
+Planned: `AdminMenuView` owns the item list and the edit form, with `MenuItemRow` (props: `item`, `category`; events: `edit`, `delete`). The API for it already exists (`/menu-items/manage` and the admin routes).
+
+## Data, stores and auth (M1 to M3)
+
+Data comes from the Nest API through `src/api/` and lives in Pinia stores. The views own only UI state (selected category, cart, form fields). Every page that loads data uses `StatePanel` for the loading, error, empty and success states.
+
+| Piece | Props | Events | State it owns |
 |---|---|---|---|
 | StatePanel | `status: LoadStatus`, `error: string`, `isEmpty: boolean`, `emptyText: string` | `retry()` | none |
 | CartSummary | `lines: CartLine[]`, `busy?: boolean` | `remove(menuItemId)`, `place()` | none |
 | MenuItemCard | `item: MenuItem` | `add(item)` | none. Has a Details link to `/menu/:id` |
 | MenuItemDetailView (`/menu/:id`) | `id: string` (route param) | none | `item`, `status`, `error` |
-| LoginView (`/login`) | none | none | `email`, `password`, `touched`, `submitted`, `formError`, `busy` |
 | NotFoundView (catch-all) | none | none | none |
 
-Stores: `auth` (`user`, `login`, `logout`), `menu` (`items`, `categories`, `status`, `error`, `load`), `orders` (`orders`, `status`, `error`, `actionError`, `busy`, `load`, `place`, `cancel`, `advance`).
+Stores:
+- `auth`: `user`, `isLoggedIn`, `role`, `login`, `register`, `logout`. The token itself is read and written only in `src/api/token.ts`, and added to every request only in `src/api/http.ts`.
+- `menu`: `items`, `categories`, `status`, `error`, `load`.
+- `orders`: `orders`, `status`, `error`, `actionError`, `busy`, `load`, `place`, `cancel`, `advance`.
 
-Router guard: `/my-orders` needs a logged-in user; `/chef` needs the chef or admin role.
+Route guard (`src/router/index.ts`):
+- `/login` and `/register`: only for logged-out visitors (`guestOnly`).
+- `/my-orders`: logged in and role `customer`.
+- `/chef`: logged in and role `chef` or `admin`.
+- Logged out on a protected page goes to `/login?redirect=...`. The wrong role goes to `/menu`.
+- If the API answers 401 while a token is stored (expired), the app logs out and goes to the login page.
+
+The guard only hides pages. The API enforces the same rules with 401 and 403.

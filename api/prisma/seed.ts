@@ -48,7 +48,7 @@ async function main() {
     'TRUNCATE TABLE "OrderItem", "Order", "MenuItem", "Category", "User" RESTART IDENTITY CASCADE',
   )
 
-  const passwordHash = await argon2.hash(DEMO_PASSWORD, { type: argon2.argon2id })
+  const passwordHash = await argon2.hash(DEMO_PASSWORD)
   const people: [string, string, Role][] = [
     ['Sokha', 'sokha@example.com', 'customer'],
     ['Dara', 'dara@example.com', 'customer'],

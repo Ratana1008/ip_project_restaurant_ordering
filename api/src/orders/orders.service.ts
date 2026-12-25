@@ -54,6 +54,7 @@ export class OrdersService {
     return this.prisma.order.findMany({ where, include: withItems, orderBy: { createdAt: 'desc' } })
   }
 
+  // OWNERSHIP: a customer may only read their own orders. Chef and admin may read any.
   async findOne(id: number, user: AuthUser) {
     const order = await this.prisma.order.findUnique({ where: { id }, include: withItems })
     if (!order) throw new NotFoundException('Order not found.')
@@ -78,7 +79,7 @@ export class OrdersService {
     return this.prisma.order.findUniqueOrThrow({ where: { id }, include: withItems })
   }
 
-  // Story 7: only the owner can cancel, and only while the order is pending.
+  // OWNERSHIP (story 7): only the owner can cancel, and only while the order is pending.
   async cancel(id: number, user: AuthUser) {
     const order = await this.prisma.order.findUnique({ where: { id } })
     if (!order) throw new NotFoundException('Order not found.')

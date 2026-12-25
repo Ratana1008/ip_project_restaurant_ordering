@@ -1,36 +1,56 @@
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001'
-const TOKEN_KEY = 'table-ticket-access-token'
-let accessToken: string | null = (() => {
-  try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
-})()
+// One place that knows how to talk to the API: base URL, JSON, token, errors.
+import { getToken } from "./token";
 
-export function getAccessToken() { return accessToken }
-
-export function setAccessToken(token: string | null) {
-  accessToken = token
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch { /* Keep the in-memory token for this tab if storage is blocked. */ }
-}
+const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); this.name = 'ApiError' }
+  constructor(public status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+// main.ts registers what to do when the server says our token is no longer valid.
+let onUnauthorized: (() => void) | null = null;
+export function setOnUnauthorized(handler: () => void): void {
+  onUnauthorized = handler;
+}
+
+// The API sends { statusCode, message, error }; message can be a string or a list of strings.
+async function errorText(res: Response): Promise<string> {
+  const fallback = `Request failed: ${res.status} ${res.statusText}`;
+  try {
+    const body = await res.json();
+    const m = body?.message;
+    if (Array.isArray(m)) return m.join(" ");
+    if (typeof m === "string") return m;
+  } catch {
+    // the body was not JSON
+  }
+  return fallback;
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let res: Response
-  const headers = new Headers(init.headers)
-  if (!headers.has('Content-Type') && init.body) headers.set('Content-Type', 'application/json')
-  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-  try { res = await fetch(BASE_URL + path, { ...init, headers }) }
-  catch { throw new ApiError(0, 'Cannot reach the server. Is it running?') }
-  if (!res.ok) {
-    let message = `Request failed: ${res.status} ${res.statusText}`
-    try { const body = await res.json(); if (body.message) message = Array.isArray(body.message) ? body.message.join(', ') : body.message } catch { /* use status message */ }
-    if (res.status === 401) setAccessToken(null)
-    throw new ApiError(res.status, message)
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(BASE_URL + path, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
+    });
+  } catch {
+    // fetch only rejects when there is no response at all
+    throw new ApiError(0, "Cannot reach the server. Is it running?");
   }
-  if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  if (!res.ok) {
+    // 401 while holding a token = the token expired or is invalid: log out.
+    if (res.status === 401 && token) onUnauthorized?.();
+    throw new ApiError(res.status, await errorText(res));
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
 }

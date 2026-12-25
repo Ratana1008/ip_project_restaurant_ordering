@@ -4,7 +4,7 @@ Base URL: `http://localhost:3001`. All bodies are JSON. Every error has the shap
 
 Unknown fields in a body are rejected with 400. Ids in the path must be whole numbers, otherwise 400.
 
-## Who is calling (login and roles)
+## Login, token and roles
 
 | Role | Can do |
 |---|---|
@@ -13,7 +13,16 @@ Unknown fields in a body are rejected with 400. Ids in the path must be whole nu
 | chef | see the active queue (pending, preparing, ready), move order status forward |
 | admin | manage categories and menu items, see all orders, move order status forward |
 
-Protected routes require `Authorization: Bearer <accessToken>`. The API verifies the JWT and loads the current user and role from the database. Missing, invalid, or expired tokens return **401**. A valid user with the wrong role or accessing another customer’s order returns **403**.
+How login works:
+1. `POST /auth/register` or `POST /auth/login` returns `{ "accessToken": "<JWT>", "user": { id, name, email, role } }`.
+2. The client sends `Authorization: Bearer <accessToken>` on every protected request. The frontend does this in one place, `src/api/http.ts`.
+3. The token is a JWT signed by the server. It holds the user id (`sub`) and `role` and expires after 1 hour by default. It never holds the password.
+4. Passwords are hashed with **argon2id** and are never returned by any endpoint.
+5. Two guards run on every request, in this order: the **JWT guard** (who are you?) and then the **roles guard** (are you allowed?).
+
+What the two error statuses mean:
+- **401 Unauthorized**: no token, a bad or expired token, an unknown user, or wrong login details. The client should log out and show the login page.
+- **403 Forbidden**: the token is fine, but this user may not do this. Either the role is wrong, or the user does not own the thing (see the ownership rules below).
 
 ## Resources
 
@@ -23,9 +32,9 @@ Protected routes require `Authorization: Bearer <accessToken>`. The API verifies
 | id | number | generated |
 | name | string | required, 2 to 80 characters, trimmed |
 | email | string | required, valid email, max 120, unique, stored lowercase |
-| password | string | only in requests: required, 8 to 128 characters. Stored as `passwordHash`, never returned |
+| password | string | only in requests: required, 8 to 72 characters. Stored as `passwordHash`, never returned |
 | role | `customer` \| `chef` \| `admin` | set by the server. Registration always creates a `customer` |
-| createdAt | ISO date | generated |
+| createdAt | ISO date | generated and stored, not returned by the API |
 
 ### Category
 | Field | Type | Rules |
@@ -64,22 +73,12 @@ Protected routes require `Authorization: Bearer <accessToken>`. The API verifies
 
 When placing an order the client sends only `{ "items": [{ "menuItemId": 3, "quantity": 2 }] }`, 1 to 50 lines. If the same item appears twice, the quantities are added.
 
-## Authentication and authorization
-
-- `POST /auth/register` hashes passwords with Argon2id and always creates the `customer` role; clients cannot choose a role.
-- `POST /auth/login` verifies the Argon2id hash and returns a signed JWT access token.
-- Send the token on protected routes as `Authorization: Bearer <accessToken>`.
-- `GET /auth/me` returns the current authenticated user.
-- Missing, invalid, or expired tokens return **401**. A valid user without the required role, or a customer accessing another customer’s order, returns **403**.
-- JWT secret and expiry are configured by `JWT_SECRET` and `JWT_EXPIRES_IN_SECONDS`; never commit `.env`.
-
 ## Endpoints
 
 | Method | Path | Body | Success | Error statuses | Who |
 |---|---|---|---|---|---|
-| POST | /auth/register | `{ name, email, password }` | 201 `{ accessToken, tokenType, user }` | 400 invalid, 409 email already used | public; new user is customer |
-| POST | /auth/login | `{ email, password }` | 200 `{ accessToken, tokenType, user }` | 400 invalid, 401 wrong email or password | public |
-| GET | /auth/me | none | 200 current user | 401 | any logged-in user |
+| POST | /auth/register | `{ name, email, password }` | 201 `{ accessToken, user }` | 400 invalid, 409 email already used | public |
+| POST | /auth/login | `{ email, password }` | 200 `{ accessToken, user }` | 400 invalid, 401 wrong email or password | public |
 | GET | /categories | none | 200 Category[] | none | public |
 | POST | /categories | `{ name }` | 201 Category | 400, 401, 403, 409 name taken | admin |
 | PATCH | /categories/:id | `{ name? }` | 200 Category | 400, 401, 403, 404, 409 name taken | admin |
@@ -96,14 +95,30 @@ When placing an order the client sends only `{ "items": [{ "menuItemId": 3, "qua
 | PATCH | /orders/:id/status | `{ status }` | 200 Order | 400 (not a valid status), 401, 403, 404, 409 (not the next status) | chef, admin |
 | POST | /orders/:id/cancel | none | 200 Order (status `cancelled`) | 401, 403 (not the owner), 404, 409 (not pending) | customer |
 
-## Ownership and 403 rules
+## Which routes return 403
 
-- `POST /orders` always sets `userId` from the verified JWT; a client-supplied owner id is rejected as an unknown field.
-- Customers can list and read only their own orders; reading another customer’s order returns 403.
-- Customers can cancel only their own pending order; a different owner returns 403 and a non-pending order returns 409.
-- Only chef/admin can change order status; only admin can manage categories and menu items. Wrong role returns 403.
+Role rules (the roles guard):
 
-## Transactions (M2)
+| Route | Allowed roles | Everyone else |
+|---|---|---|
+| POST, PATCH, DELETE /categories | admin | 403 |
+| GET /menu-items/manage, POST, PATCH, DELETE /menu-items | admin | 403 |
+| POST /orders | customer | 403 (a chef or admin cannot place orders) |
+| PATCH /orders/:id/status | chef, admin | 403 (a customer cannot change status) |
+| POST /orders/:id/cancel | customer | 403 |
+
+Ownership rules (checked in the orders service, because they depend on the data):
+
+| Action | Rule | If broken |
+|---|---|---|
+| POST /orders | the order belongs to the caller. The user id comes from the token, never from the body | not applicable |
+| GET /orders | a customer only gets their own orders. A chef gets the active queue. An admin gets all | not applicable |
+| GET /orders/:id | a customer may only read their own order. Chef and admin may read any | 403 |
+| POST /orders/:id/cancel | only the owner, and only while the order is `pending` | 403 not the owner, 409 not pending |
+
+A request with no token or a bad token always gets 401 before any of these rules run.
+
+## Transactions
 
 - `POST /orders`: reading prices, creating the order and creating all order items happen in one database transaction.
 - `DELETE /menu-items/:id`: checking past orders and then deleting or hiding happens in one transaction.

@@ -17,6 +17,7 @@ erDiagram
         string email UK
         string passwordHash
         enum role
+        datetime createdAt
     }
     Category {
         int id PK

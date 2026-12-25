@@ -6,11 +6,13 @@ import MenuItemDetailView from '@/views/MenuItemDetailView.vue'
 import MyOrdersView from '@/views/MyOrdersView.vue'
 import ChefQueueView from '@/views/ChefQueueView.vue'
 import LoginView from '@/views/LoginView.vue'
+import RegisterView from '@/views/RegisterView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
     requiresAuth?: boolean
+    guestOnly?: boolean
     roles?: Role[]
   }
 }
@@ -21,8 +23,14 @@ const router = createRouter({
     { path: '/', redirect: '/menu' },
     { path: '/menu', name: 'menu', component: MenuView },
     { path: '/menu/:id', name: 'menu-item', component: MenuItemDetailView, props: true },
-    { path: '/login', name: 'login', component: LoginView },
-    { path: '/my-orders', name: 'my-orders', component: MyOrdersView, meta: { requiresAuth: true } },
+    { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
+    { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
+    {
+      path: '/my-orders',
+      name: 'my-orders',
+      component: MyOrdersView,
+      meta: { requiresAuth: true, roles: ['customer'] },
+    },
     {
       path: '/chef',
       name: 'chef',
@@ -33,11 +41,12 @@ const router = createRouter({
   ],
 })
 
-// Guard: logged-out visitors go to the login page; the wrong role goes back to the menu.
-router.beforeEach(async (to) => {
+// Guard: logged-in users skip login and register; logged-out visitors go to the login page;
+// the wrong role goes back to the menu. This only hides pages. The API enforces the same rules (401, 403).
+router.beforeEach((to) => {
   const auth = useAuthStore()
-  await auth.restoreSession()
-  if (to.meta.requiresAuth && !auth.user) {
+  if (to.meta.guestOnly && auth.isLoggedIn) return { name: 'menu' }
+  if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.meta.roles && (!auth.role || !to.meta.roles.includes(auth.role))) {

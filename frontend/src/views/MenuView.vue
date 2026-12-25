@@ -45,8 +45,12 @@ function removeFromCart(menuItemId: number) {
 }
 
 async function placeOrder() {
-  if (!auth.user) {
+  if (!auth.isLoggedIn) {
     router.push({ name: 'login', query: { redirect: '/menu' } })
+    return
+  }
+  if (auth.role !== 'customer') {
+    orders.actionError = 'Only customers can place orders.'
     return
   }
   const ok = await orders.place(cart.value)

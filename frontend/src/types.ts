@@ -42,7 +42,7 @@ export interface Order {
   status: OrderStatus
   total: number
   createdAt: string
-  // Returned by the NestJS API as a nested relation.
+  // Returned by the API inside every order.
   orderItems: OrderItem[]
 }
 
@@ -50,4 +50,10 @@ export interface Order {
 export interface CartLine {
   menuItem: MenuItem
   quantity: number
+}
+
+// What POST /auth/register and POST /auth/login return.
+export interface AuthResponse {
+  accessToken: string
+  user: User
 }

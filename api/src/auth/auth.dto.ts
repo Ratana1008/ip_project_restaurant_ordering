@@ -12,9 +12,10 @@ export class RegisterDto {
   @MaxLength(120)
   email: string
 
+  // Upper limit so nobody sends a huge body to be hashed.
   @IsString()
   @MinLength(8, { message: 'password must be at least 8 characters' })
-  @MaxLength(128)
+  @MaxLength(72)
   password: string
 }
 
@@ -25,6 +26,5 @@ export class LoginDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(128)
   password: string
 }

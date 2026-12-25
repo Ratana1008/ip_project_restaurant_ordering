@@ -8,7 +8,7 @@ import StatePanel from '@/components/StatePanel.vue'
 const menu = useMenuStore()
 const orders = useOrdersStore()
 
-// The API identifies the customer from the JWT and returns only their own orders.
+// Story 4: a customer sees only their own orders (the server filters them by the token).
 function load() {
   orders.load()
   if (menu.status !== 'success') menu.load()

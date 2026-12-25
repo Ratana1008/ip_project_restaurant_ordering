@@ -16,11 +16,14 @@ function logout() {
     <span class="brand">Table Ticket</span>
     <nav aria-label="Main">
       <RouterLink to="/menu">Menu</RouterLink>
-      <RouterLink v-if="auth.isLoggedIn" to="/my-orders">My orders</RouterLink>
+      <RouterLink v-if="auth.role === 'customer'" to="/my-orders">My orders</RouterLink>
       <RouterLink v-if="auth.role === 'chef' || auth.role === 'admin'" to="/chef">
         Chef queue
       </RouterLink>
-      <RouterLink v-if="!auth.isLoggedIn" to="/login">Log in</RouterLink>
+      <template v-if="!auth.isLoggedIn">
+        <RouterLink to="/login">Log in</RouterLink>
+        <RouterLink to="/register">Register</RouterLink>
+      </template>
       <template v-else>
         <span class="who">{{ auth.user?.name }} ({{ auth.role }})</span>
         <button type="button" class="secondary light" @click="logout">Log out</button>

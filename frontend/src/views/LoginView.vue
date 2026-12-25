@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { validateLogin } from '@/utils/validation'
 import { errorMessage } from '@/utils/errorMessage'
+import { landingPath } from '@/utils/redirect'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -31,8 +32,7 @@ async function onSubmit() {
   busy.value = true
   try {
     await auth.login(email.value, password.value)
-    const redirect = route.query.redirect
-    router.push(typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/menu')
+    router.push(landingPath(auth.role ?? 'customer', route.query.redirect))
   } catch (e) {
     formError.value = errorMessage(e)
   } finally {
@@ -76,5 +76,9 @@ async function onSubmit() {
 
     <button type="submit" :disabled="busy">{{ busy ? 'Logging in…' : 'Log in' }}</button>
   </form>
-  <p class="muted">Use your registered account or one of the seeded demo accounts (password: password123).</p>
+  <p class="muted">No account? <RouterLink to="/register">Register</RouterLink></p>
+  <p class="muted">
+    Demo accounts (password <code>password123</code>): sokha@example.com (customer),
+    vanna@example.com (chef), ratana@example.com (admin).
+  </p>
 </template>
