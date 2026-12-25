@@ -1,16 +1,28 @@
-import { Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, Max, Min, ValidateNested } from 'class-validator'
-import { OrderStatus } from '@prisma/client'
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import type { OrderStatus } from '../generated/prisma/client.js';
+import { PageQuery } from '../common/page-query.js';
+import { ORDER_STATUSES } from './order-status.js';
 
 export class OrderItemInputDto {
   @IsInt()
   @Min(1)
-  menuItemId: number
+  menuItemId: number;
 
   @IsInt()
   @Min(1)
   @Max(20)
-  quantity: number
+  quantity: number;
 }
 
 // Note: no total and no prices. The server calculates the total from current prices (story 3).
@@ -20,10 +32,20 @@ export class CreateOrderDto {
   @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => OrderItemInputDto)
-  items: OrderItemInputDto[]
+  items: OrderItemInputDto[];
 }
 
 export class UpdateStatusDto {
-  @IsEnum(OrderStatus, { message: 'status must be one of: pending, preparing, ready, completed, cancelled' })
-  status: OrderStatus
+  @IsIn(ORDER_STATUSES, {
+    message:
+      'status must be one of: pending, preparing, ready, completed, cancelled',
+  })
+  status: OrderStatus;
+}
+
+// GET /orders?status=pending&page=1&pageSize=10
+export class ListOrdersQuery extends PageQuery {
+  @IsOptional()
+  @IsIn(ORDER_STATUSES)
+  status?: OrderStatus;
 }

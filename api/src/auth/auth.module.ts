@@ -1,8 +1,8 @@
-import { Module } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
-import { JwtModule } from '@nestjs/jwt'
-import { AuthController } from './auth.controller'
-import { AuthService } from './auth.service'
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+import { AuthController } from './auth.controller.js';
+import { AuthService } from './auth.service.js';
 
 @Module({
   imports: [
@@ -12,7 +12,9 @@ import { AuthService } from './auth.service'
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>('JWT_SECRET'),
-        signOptions: { expiresIn: Number(config.get('JWT_EXPIRES_IN_SECONDS') ?? 3600) },
+        signOptions: {
+          expiresIn: config.getOrThrow<number>('JWT_EXPIRES_IN_SECONDS'),
+        },
       }),
     }),
   ],

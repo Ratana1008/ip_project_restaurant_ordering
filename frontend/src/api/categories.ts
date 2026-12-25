@@ -1,6 +1,8 @@
 import { request } from './http'
-import type { Category } from '@/types'
+import type { Category, Page } from '@/types'
 
-export function listCategories() {
-  return request<Category[]>('/categories')
+// The menu has a handful of categories, so one big page is enough for the filter chips.
+export async function listCategories(): Promise<Category[]> {
+  const page = await request<Page<Category>>('/categories?pageSize=50')
+  return page.items
 }

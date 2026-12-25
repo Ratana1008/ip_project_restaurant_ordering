@@ -5,19 +5,27 @@ import { cancelOrder, createOrder, listOrders, updateOrderStatus } from '@/api/o
 import { nextStatus } from '@/utils/orderStatus'
 import { errorMessage } from '@/utils/errorMessage'
 
+export const ORDERS_PAGE_SIZE = 6
+
 export const useOrdersStore = defineStore('orders', () => {
   const orders = ref<Order[]>([])
+  const total = ref(0)
+  const page = ref(1)
   const status = ref<LoadStatus>('idle')
   const error = ref('')
   // Errors from actions (place, cancel, advance), shown as a notice above the list.
   const actionError = ref('')
   const busy = ref(false)
 
-  async function load() {
+  // The server decides which orders you may see: a customer's own, the chef's queue, or all for an admin.
+  async function load(nextPage = page.value) {
+    page.value = nextPage
     status.value = 'loading'
     error.value = ''
     try {
-      orders.value = await listOrders()
+      const result = await listOrders({ page: nextPage, pageSize: ORDERS_PAGE_SIZE })
+      orders.value = result.items
+      total.value = result.total
       status.value = 'success'
     } catch (e) {
       error.value = errorMessage(e)
@@ -30,6 +38,7 @@ export const useOrdersStore = defineStore('orders', () => {
     busy.value = true
     try {
       orders.value.unshift(await createOrder(lines))
+      total.value += 1
       return true
     } catch (e) {
       actionError.value = errorMessage(e)
@@ -65,5 +74,5 @@ export const useOrdersStore = defineStore('orders', () => {
     }
   }
 
-  return { orders, status, error, actionError, busy, load, place, cancel, advance }
+  return { orders, total, page, status, error, actionError, busy, load, place, cancel, advance }
 })

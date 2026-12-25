@@ -1,18 +1,20 @@
-import { Module } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
-import { PrismaModule } from './prisma/prisma.module'
-import { AuthModule } from './auth/auth.module'
-import { CategoriesModule } from './categories/categories.module'
-import { MenuItemsModule } from './menu-items/menu-items.module'
-import { OrdersModule } from './orders/orders.module'
-import { JwtAuthGuard } from './common/jwt-auth.guard'
-import { RolesGuard } from './common/roles.guard'
-import { DecimalInterceptor } from './common/decimal.interceptor'
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { CategoriesModule } from './categories/categories.module.js';
+import { MenuItemsModule } from './menu-items/menu-items.module.js';
+import { OrdersModule } from './orders/orders.module.js';
+import { JwtAuthGuard } from './common/jwt-auth.guard.js';
+import { RolesGuard } from './common/roles.guard.js';
+import { DecimalInterceptor } from './common/decimal.interceptor.js';
+import { validateEnv } from './config/env.validation.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    // Reads .env, checks every value (validateEnv), and offers ConfigService everywhere
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
     AuthModule,
     CategoriesModule,

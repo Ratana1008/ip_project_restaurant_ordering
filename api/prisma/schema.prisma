@@ -1,11 +1,12 @@
 // Matches docs/erd.svg. Enum values are lowercase so the JSON matches the frontend types.
+// After changing this file run: npx prisma migrate dev --name <what-changed>
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum Role {

@@ -17,6 +17,7 @@ function logout() {
     <nav aria-label="Main">
       <RouterLink to="/menu">Menu</RouterLink>
       <RouterLink v-if="auth.role === 'customer'" to="/my-orders">My orders</RouterLink>
+      <RouterLink v-if="auth.role === 'admin'" to="/admin/menu">Manage menu</RouterLink>
       <RouterLink v-if="auth.role === 'chef' || auth.role === 'admin'" to="/chef">
         Chef queue
       </RouterLink>

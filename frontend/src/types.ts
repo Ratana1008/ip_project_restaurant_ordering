@@ -23,7 +23,16 @@ export interface MenuItem {
   description: string
   price: number
   categoryId: number
-  // Owned by the admin (see docs/proposal.md). Only available items are shown to customers.
+  // Owned by the admin (see docs/proposal.md). Customers only get available items.
+  isAvailable: boolean
+}
+
+// What the admin form sends to create or change a menu item.
+export interface MenuItemInput {
+  name: string
+  description: string
+  price: number
+  categoryId: number
   isAvailable: boolean
 }
 
@@ -34,6 +43,8 @@ export interface OrderItem {
   quantity: number
   // Price at the time of ordering, so old orders keep their original total.
   unitPrice: number
+  // Sent by the API so the page can show the name without another request.
+  menuItem: { id: number; name: string }
 }
 
 export interface Order {
@@ -56,4 +67,12 @@ export interface CartLine {
 export interface AuthResponse {
   accessToken: string
   user: User
+}
+
+// The shape of every list from the API: one page of items and enough to draw the pager.
+export interface Page<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
 }
