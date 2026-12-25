@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { MenuItem, Order } from '@/types'
+import type { Order } from '@/types'
 import StatusBadge from './StatusBadge.vue'
 import { canCancel, formatPrice, nextStatus } from '@/utils/orderStatus'
 
 const props = defineProps<{
   order: Order
-  menuItems: MenuItem[]
   mode: 'customer' | 'chef'
 }>()
 
@@ -16,10 +15,6 @@ const emit = defineEmits<{
 }>()
 
 const next = computed(() => nextStatus(props.order.status))
-
-function itemName(menuItemId: number): string {
-  return props.menuItems.find((m) => m.id === menuItemId)?.name ?? 'Removed item'
-}
 </script>
 
 <template>
@@ -30,7 +25,7 @@ function itemName(menuItemId: number): string {
     </header>
     <ul>
       <li v-for="item in order.orderItems" :key="item.id">
-        {{ item.quantity }} × {{ itemName(item.menuItemId) }}
+        {{ item.quantity }} × {{ item.menuItem.name }}
       </li>
     </ul>
     <footer>
@@ -43,11 +38,7 @@ function itemName(menuItemId: number): string {
       >
         Cancel order
       </button>
-      <button
-        v-if="mode === 'chef' && next"
-        type="button"
-        @click="emit('advance', order.id)"
-      >
+      <button v-if="mode === 'chef' && next" type="button" @click="emit('advance', order.id)">
         Mark as {{ next }}
       </button>
     </footer>

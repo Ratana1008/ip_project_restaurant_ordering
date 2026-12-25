@@ -38,7 +38,7 @@ async function load() {
 
 onMounted(() => {
   load()
-  if (menu.status === 'idle') menu.load()
+  menu.loadCategories()
 })
 watch(() => props.id, load)
 </script>

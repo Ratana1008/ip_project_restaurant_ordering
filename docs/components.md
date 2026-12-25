@@ -94,3 +94,22 @@ Route guard (`src/router/index.ts`):
 - If the API answers 401 while a token is stored (expired), the app logs out and goes to the login page.
 
 The guard only hides pages. The API enforces the same rules with 401 and 403.
+
+## M4 changes: pages, search and the admin menu
+
+Lists now come from the API one page at a time (`{ items, total, page, pageSize }`). The stores keep the current page and what was asked for (search text, category), and ask the server again when it changes. An order line now carries its menu item name, so `OrderCard` no longer needs the menu list.
+
+| Piece | Props | Events | State it owns |
+|---|---|---|---|
+| AppPager | `page: number`, `pageSize: number`, `total: number` | `go(page)` | none. Draws nothing when everything fits on one page |
+| OrderCard | `order: Order`, `mode: 'customer' \| 'chef'` | `cancel(orderId)`, `advance(orderId)` | none |
+| MenuItemForm | `categories: Category[]`, `item: MenuItem \| null`, `error?: string`, `busy?: boolean` | `save(input: MenuItemInput)`, `cancel()` | the form fields, `submitted`. Computed field errors from `validateMenuItem` |
+| MenuView (`/menu`) | none | none | `searchText` (the box), `cart`, `confirmation`. The search, category and page sent to the server are in the `menu` store |
+| MyOrdersView, ChefQueueView | none | none | none. The page and the orders are in the `orders` store |
+| AdminMenuView (`/admin/menu`) | none | none | `items`, `total`, `page`, `status`, `error`, `showForm`, `editing`, `formError`, `saving`, `message`, `actionError` |
+
+Screen 6 (Admin menu, wireframe 05) is built. Admin can add, edit and delete menu items. Deleting an item that past orders use hides it instead, and the page says so.
+
+Route guard: `/admin/menu` needs the role `admin`. Search typing waits 300 ms after the last key, so one search is one request, and only the newest answer is shown.
+
+Tests: `MenuView.spec.ts` mounts the whole app on a fake `fetch` and checks the Menu page like a user would (first page, category, debounced search, next page, empty list, error and retry, ordering logged out and logged in).

@@ -1,3 +1,4 @@
+# Starts PostgreSQL for development and tests: docker compose up -d
 services:
   db:
     image: postgres:16
@@ -10,6 +11,8 @@ services:
       - '5432:5432'
     volumes:
       - restaurant-data:/var/lib/postgresql/data
+      # Creates the second database for the e2e tests, the first time the volume is created
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
 
 volumes:
   restaurant-data:

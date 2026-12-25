@@ -1,26 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { useMenuStore } from '@/stores/menu'
-import { useOrdersStore } from '@/stores/orders'
+import { onMounted } from 'vue'
+import { ORDERS_PAGE_SIZE, useOrdersStore } from '@/stores/orders'
+import AppPager from '@/components/AppPager.vue'
 import OrderCard from '@/components/OrderCard.vue'
 import StatePanel from '@/components/StatePanel.vue'
 
-const menu = useMenuStore()
 const orders = useOrdersStore()
 
-// The chef sees orders that are still active.
-const activeOrders = computed(() =>
-  orders.orders.filter((o) => ['pending', 'preparing', 'ready'].includes(o.status)),
-)
-
-function load() {
-  orders.load()
-  if (menu.status !== 'success') menu.load()
-}
-
+// The server gives a chef the active queue (pending, preparing, ready), and an admin every order.
 onMounted(() => {
   orders.actionError = ''
-  load()
+  orders.load(1)
 })
 </script>
 
@@ -30,19 +20,19 @@ onMounted(() => {
   <StatePanel
     :status="orders.status"
     :error="orders.error"
-    :is-empty="activeOrders.length === 0"
+    :is-empty="orders.orders.length === 0"
     empty-text="No orders to cook right now."
-    @retry="load"
+    @retry="orders.load()"
   >
     <div class="order-list">
       <OrderCard
-        v-for="order in activeOrders"
+        v-for="order in orders.orders"
         :key="order.id"
         :order="order"
-        :menu-items="menu.items"
         mode="chef"
         @advance="orders.advance"
       />
     </div>
+    <AppPager :page="orders.page" :page-size="ORDERS_PAGE_SIZE" :total="orders.total" @go="orders.load" />
   </StatePanel>
 </template>

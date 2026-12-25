@@ -1,10 +1,11 @@
 import { request } from './http'
-import type { CartLine, Order, OrderStatus } from '@/types'
+import { toQueryString } from './query'
+import type { CartLine, Order, OrderStatus, Page } from '@/types'
 
 // The server decides what you get: a customer's own orders, the chef's active queue,
 // or every order for an admin.
-export function listOrders() {
-  return request<Order[]>('/orders')
+export function listOrders(query: { page?: number; pageSize?: number; status?: OrderStatus } = {}) {
+  return request<Page<Order>>(`/orders${toQueryString({ ...query })}`)
 }
 
 // The client sends only item ids and quantities. The server sets the user, prices and total.
